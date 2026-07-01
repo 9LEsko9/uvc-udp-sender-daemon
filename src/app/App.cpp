@@ -42,7 +42,7 @@ bool isValidTransition(AppState from, AppState to) {
         case AppState::BuildingPipeline:
             return to == AppState::StartingPipeline || to == AppState::Recovering || to == AppState::FatalError;
         case AppState::StartingPipeline:
-            return to == AppState::Running || to == AppState::Recovering;
+            return to == AppState::Running || to == AppState::BuildingPipeline || to == AppState::Recovering;
         case AppState::Running:
             return to == AppState::Recovering || to == AppState::Stopping;
         case AppState::Recovering:
@@ -168,8 +168,11 @@ int App::run() {
             }
 
             transitionTo(AppState::StartingPipeline);
-            uvc::gst::PipelineSupervisor supervisor(config_, stop_requested_, logger_);
-            transitionTo(AppState::Running);
+            uvc::gst::PipelineSupervisor supervisor(config_, stop_requested_, logger_, [this] {
+                if (state_ == AppState::StartingPipeline) {
+                    transitionTo(AppState::Running);
+                }
+            });
             const auto result = supervisor.runProfile(profile, pipeline);
 
             if (shouldStop(result)) {

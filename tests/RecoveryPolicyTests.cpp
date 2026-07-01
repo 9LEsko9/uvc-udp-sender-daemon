@@ -82,11 +82,15 @@ TEST_CASE(supervisor_without_gstreamer_reports_startup_failed) {
     auto config = uvc::config::Config::defaults();
     std::atomic_bool stopRequested{false};
     uvc::log::Logger logger;
-    uvc::gst::PipelineSupervisor supervisor(config, stopRequested, logger);
+    bool started = false;
+    uvc::gst::PipelineSupervisor supervisor(config, stopRequested, logger, [&started] {
+        started = true;
+    });
 
     const auto result = supervisor.runProfile(uvc::gst::defaultProfileOrder().front(), "v4l2src ! jpegparse ! udpsink");
 
     test::require(result == uvc::gst::ProfileRunResult::StartupFailed, "no-GStreamer local build should fail startup");
+    test::require(!started, "startup failure must not report the profile as started");
 #else
     test::require(true, "GStreamer build uses runtime supervisor integration");
 #endif

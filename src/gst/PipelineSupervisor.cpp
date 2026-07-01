@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cstdint>
 #include <string>
+#include <utility>
 
 namespace uvc::gst {
 namespace {
@@ -87,8 +88,9 @@ std::string profileRunResultName(ProfileRunResult result) {
 PipelineSupervisor::PipelineSupervisor(
     const uvc::config::Config& config,
     std::atomic_bool& stopRequested,
-    const uvc::log::Logger& logger)
-    : config_(config), stop_requested_(stopRequested), logger_(logger) {}
+    const uvc::log::Logger& logger,
+    StartedCallback onStarted)
+    : config_(config), stop_requested_(stopRequested), logger_(logger), on_started_(std::move(onStarted)) {}
 
 ProfileRunResult PipelineSupervisor::runProfile(const PipelineProfile& profile, const std::string& pipelineDescription) {
 #if !UVC_SENDER_HAVE_GSTREAMER
@@ -188,6 +190,10 @@ ProfileRunResult PipelineSupervisor::runProfile(const PipelineProfile& profile, 
             stopPipeline(pipeline.get(), config_.daemon.startup_timeout_ms);
             return ProfileRunResult::StartupFailed;
         }
+    }
+
+    if (on_started_) {
+        on_started_();
     }
 
     logger_.log(

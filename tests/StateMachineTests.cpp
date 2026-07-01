@@ -30,6 +30,12 @@ TEST_CASE(state_machine_allows_recovery_and_stop_paths) {
     test::require(uvc::app::isValidTransition(uvc::app::AppState::Initializing, uvc::app::AppState::FatalError), "Initializing -> FatalError");
 }
 
+TEST_CASE(state_machine_allows_startup_failure_profile_fallback) {
+    test::require(
+        uvc::app::isValidTransition(uvc::app::AppState::StartingPipeline, uvc::app::AppState::BuildingPipeline),
+        "Startup failure should allow immediate next profile build without claiming Running");
+}
+
 TEST_CASE(state_machine_rejects_invalid_shortcuts) {
     test::require(!uvc::app::isValidTransition(uvc::app::AppState::NotInitialized, uvc::app::AppState::Running), "cannot jump directly to Running");
     test::require(!uvc::app::isValidTransition(uvc::app::AppState::Running, uvc::app::AppState::BuildingPipeline), "Running should recover before rebuilding");
