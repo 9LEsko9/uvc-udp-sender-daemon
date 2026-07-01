@@ -1,0 +1,167 @@
+# uvc-udp-sender-daemon
+
+`uvc-udp-sender-daemon` is a C++20 Linux daemon for Orange Pi Zero 2W. It sends one local UDP stream from a USB UVC/UAC camera through a strict GStreamer passthrough pipeline:
+
+```text
+USB UVC/UAC camera -> GStreamer passthrough -> matroskamux -> UDP 127.0.0.1:5000
+```
+
+This daemon is a strict passthrough sender.
+It will not transcode video.
+It will not encode audio.
+It will not convert or resample audio.
+It will not fix unsupported camera modes by adding decoders or encoders.
+If camera does not provide MJPEG/H.264 at requested resolution/fps, daemon will retry instead of transcoding.
+If audio cannot be muxed as raw audio, daemon will run video-only.
+
+## No-Transcoding Rule
+
+The generated profiles use only passthrough-safe GStreamer elements such as `v4l2src`, `alsasrc`, caps, `jpegparse`, `h264parse`, `queue`, `matroskamux`, `rndbuffersize`, and `udpsink`.
+
+Forbidden media-transform elements include decoders, encoders, converters, resamplers, `decodebin`, `videoconvert`, `audioconvert`, and `audioresample`. If one appears in a generated pipeline string or a created GStreamer graph, startup is rejected.
+
+## Build
+
+Install Debian/Armbian packages:
+
+```bash
+sudo apt install -y \
+  build-essential \
+  cmake \
+  pkg-config \
+  libgstreamer1.0-dev \
+  libgstreamer-plugins-base1.0-dev \
+  gstreamer1.0-tools \
+  gstreamer1.0-plugins-good \
+  gstreamer1.0-plugins-bad \
+  gstreamer1.0-alsa
+```
+
+Build and test:
+
+```bash
+cmake -S . -B build -DUVC_SENDER_REQUIRE_GSTREAMER=ON
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+For local pure C++ test development on a machine without GStreamer development packages, omit `-DUVC_SENDER_REQUIRE_GSTREAMER=ON`. Runtime media startup will report `StartupFailed` in that build.
+
+## Runtime Config
+
+Install the example config:
+
+```bash
+sudo install -m 0644 config/uvc-udp-sender.ini /etc/uvc-udp-sender.ini
+```
+
+Default stream target:
+
+```text
+127.0.0.1:5000
+```
+
+Default video request:
+
+```text
+/dev/video0, MJPEG/H.264, 1920x1080, 30 fps
+```
+
+Default audio request:
+
+```text
+ALSA device default, raw audio, 48000 Hz, 2 channels, optional
+```
+
+## CLI
+
+```bash
+uvc-udp-sender --config /etc/uvc-udp-sender.ini
+uvc-udp-sender --print-default-config
+uvc-udp-sender --validate-config /etc/uvc-udp-sender.ini
+uvc-udp-sender --print-pipeline /etc/uvc-udp-sender.ini
+```
+
+`--print-pipeline` loads and validates config, generates the four fixed strict profiles, runs string-level no-transcoding validation, prints the profile names and pipeline strings, and exits. It does not create GStreamer runtime objects.
+
+## systemd
+
+Install binary and service:
+
+```bash
+sudo install -m 0755 build/uvc-udp-sender /usr/local/bin/uvc-udp-sender
+sudo install -m 0644 systemd/uvc-udp-sender.service /etc/systemd/system/uvc-udp-sender.service
+sudo mkdir -p /var/lib/uvc-udp-sender
+sudo systemctl daemon-reload
+sudo systemctl enable --now uvc-udp-sender.service
+```
+
+View logs:
+
+```bash
+journalctl -u uvc-udp-sender.service -f
+```
+
+The MVP service runs as `root` to avoid camera/audio permission surprises on embedded boards.
+
+## ffplay Receiver
+
+Run the receiver separately:
+
+```bash
+ffplay \
+  -fflags nobuffer \
+  -flags low_delay \
+  -framedrop \
+  -f matroska \
+  'udp://@:5000?fifo_size=1000000&overrun_nonfatal=1'
+```
+
+If `ffplay` is not running, the sender keeps sending UDP packets. Receiver absence is not a sender error.
+
+## Failure matrix
+
+| Condition | Expected behavior |
+| --- | --- |
+| Camera absent at boot | No crash; retry forever every 5 seconds |
+| Camera unplugged while running | GStreamer error or video stall triggers cleanup and recovery |
+| Camera replugged | Daemon eventually starts streaming again |
+| Audio absent | Try audio profile, then run matching video-only profile |
+| Audio negotiation failed | Run video-only; do not add audio conversion/resampling |
+| MJPEG caps failed | Try H.264 passthrough profiles |
+| H.264 caps failed | Enter recovery after all fixed profiles fail |
+| Receiver absent | Keep sending UDP |
+| Forbidden element appears | Reject before startup |
+| PLAYING but no video buffers | Watchdog triggers recovery |
+| Process crashes | systemd restarts the daemon |
+
+## Troubleshooting
+
+Print the generated strict profiles:
+
+```bash
+uvc-udp-sender --print-pipeline /etc/uvc-udp-sender.ini
+```
+
+Validate config:
+
+```bash
+uvc-udp-sender --validate-config /etc/uvc-udp-sender.ini
+```
+
+Check camera modes without changing this daemon:
+
+```bash
+gst-device-monitor-1.0 Video/Source
+```
+
+If the camera does not provide MJPEG or H.264 at the configured dimensions and frame rate, change the config to a supported passthrough mode. Do not add decoders, encoders, converters, or resamplers to the daemon.
+
+## Known Limitations
+
+- One camera only.
+- One UDP destination only.
+- No receiver control.
+- No HTTP API, Web UI, GPIO, Docker, or multi-camera support.
+- No direct V4L2/ALSA calls.
+- No media transforms.
