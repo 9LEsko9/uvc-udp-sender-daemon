@@ -28,6 +28,25 @@ std::string readText(const std::filesystem::path& path) {
     return buffer.str();
 }
 
+std::filesystem::path audioResolverTestRoot() {
+    auto root = std::filesystem::temp_directory_path() / "uvc-print-pipeline-audio-resolver";
+    std::filesystem::remove_all(root);
+    const auto videoTarget = root / "devices" / "platform" / "soc" / "usb1" / "1-1" / "1-1:1.0";
+    const auto audioTarget = root / "devices" / "platform" / "soc" / "usb1" / "1-1" / "1-1:1.3";
+    const auto videoClass = root / "class" / "video4linux" / "video0";
+    const auto cardClass = root / "class" / "sound" / "card3";
+
+    std::filesystem::create_directories(videoTarget);
+    std::filesystem::create_directories(audioTarget);
+    std::filesystem::create_directories(videoClass);
+    std::filesystem::create_directories(cardClass);
+    std::filesystem::create_directory_symlink(videoTarget, videoClass / "device");
+    std::filesystem::create_directory_symlink(audioTarget, cardClass / "device");
+    std::ofstream(cardClass / "id") << "Webcam\n";
+    std::filesystem::create_directories(cardClass / "pcmC3D0c");
+    return root;
+}
+
 }  // namespace
 
 TEST_CASE(audio_profile_failure_falls_back_to_video_only_profile) {
@@ -110,6 +129,15 @@ TEST_CASE(print_pipeline_path_renders_four_valid_profiles_without_runtime_creati
     test::requireContains(result.output, "tcpserversink name=tcp_sink", "print output should contain TCP server sink");
     test::requireNotContains(result.output, "udpsink", "print output should not contain UDP sink");
     test::requireNotContains(result.output, "rndbuffersize", "print output should not contain UDP chunking in TCP server mode");
+}
+
+TEST_CASE(print_pipeline_path_resolves_auto_audio_device_before_rendering_profiles) {
+    const auto config = uvc::config::Config::defaults();
+    const auto result = uvc::app::buildPrintablePipelineProfiles(config, audioResolverTestRoot());
+
+    test::require(result.ok, "print pipeline path should still validate generated strings");
+    test::requireContains(result.output, "alsasrc name=audio_src device=hw:CARD=Webcam,DEV=0", "print output should contain paired audio device");
+    test::requireNotContains(result.output, "alsasrc name=audio_src device=auto", "print output should not render unresolved auto device");
 }
 
 TEST_CASE(repo_default_config_matches_embedded_default) {

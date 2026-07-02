@@ -10,7 +10,9 @@
 namespace {
 
 uvc::config::Config defaultConfig() {
-    return uvc::config::Config::defaults();
+    auto config = uvc::config::Config::defaults();
+    config.audio.device = "hw:CARD=Webcam,DEV=0";
+    return config;
 }
 
 void requireNoForbiddenElements(const std::string& pipeline) {
@@ -40,7 +42,7 @@ TEST_CASE(mjpeg_audio_pipeline_contains_required_passthrough_elements) {
     test::requireContains(pipeline, "v4l2src name=video_src device=/dev/video0 do-timestamp=true", "MJPEG audio should use named video source");
     test::requireContains(pipeline, "image/jpeg,width=1920,height=1080,framerate=30/1", "MJPEG audio should request MJPEG caps");
     test::requireContains(pipeline, "jpegparse name=video_parser", "MJPEG audio should use named jpeg parser");
-    test::requireContains(pipeline, "alsasrc name=audio_src device=default do-timestamp=true", "MJPEG audio should use named audio source");
+    test::requireContains(pipeline, "alsasrc name=audio_src device=hw:CARD=Webcam,DEV=0 do-timestamp=true", "MJPEG audio should use named audio source");
     test::requireContains(pipeline, "audio/x-raw,rate=48000,channels=2", "MJPEG audio should use raw audio caps");
     requireNoForbiddenElements(pipeline);
 }

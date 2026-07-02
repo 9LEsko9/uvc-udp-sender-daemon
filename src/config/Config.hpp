@@ -37,7 +37,7 @@ struct VideoConfig {
 
 struct AudioConfig {
     bool enabled{true};
-    std::string device{"default"};
+    std::string device{"auto"};
     bool required{false};
     int rate{48000};
     int channels{2};

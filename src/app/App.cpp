@@ -2,6 +2,7 @@
 
 #include "gst/PipelineDescriptionBuilder.hpp"
 #include "gst/PipelineValidator.hpp"
+#include "util/AudioDeviceResolver.hpp"
 
 #if UVC_SENDER_HAVE_GSTREAMER
 #include <gst/gst.h>
@@ -9,6 +10,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <filesystem>
 #include <sstream>
 #include <thread>
 #include <utility>
@@ -27,6 +29,45 @@ void sleepWithStop(std::atomic_bool& stopRequested, int milliseconds) {
         std::this_thread::sleep_for(std::chrono::milliseconds(step));
         remaining -= step;
     }
+}
+
+uvc::config::Config resolveAutoDevices(
+    const uvc::config::Config& config,
+    const std::filesystem::path& sysRoot,
+    const uvc::log::Logger* logger) {
+    auto resolved = config;
+    if (resolved.audio.device != "auto") {
+        return resolved;
+    }
+
+    const auto audio = uvc::util::findPairedAlsaCaptureDevice(resolved.video.device, sysRoot);
+    if (audio.found) {
+        resolved.audio.device = audio.device;
+        if (logger != nullptr) {
+            logger->log(
+                uvc::log::Level::Info,
+                toString(AppState::DiscoveringDevices),
+                "Resolved paired audio device",
+                {
+                    {"video_device", resolved.video.device},
+                    {"audio_device", resolved.audio.device},
+                    {"card_id", audio.card_id},
+                    {"card_number", std::to_string(audio.card_number)},
+                    {"pcm_device", std::to_string(audio.pcm_device)},
+                });
+        }
+        return resolved;
+    }
+
+    resolved.audio.device = "default";
+    if (logger != nullptr) {
+        logger->log(
+            uvc::log::Level::Warning,
+            toString(AppState::DiscoveringDevices),
+            "Could not resolve paired audio device, falling back to ALSA default",
+            {{"video_device", resolved.video.device}, {"reason", audio.reason}});
+    }
+    return resolved;
 }
 
 }  // namespace
@@ -87,10 +128,15 @@ bool retryForever(const uvc::config::Config& config) {
 }
 
 PipelinePrintResult buildPrintablePipelineProfiles(const uvc::config::Config& config) {
+    return buildPrintablePipelineProfiles(config, "/sys");
+}
+
+PipelinePrintResult buildPrintablePipelineProfiles(const uvc::config::Config& config, const std::filesystem::path& sysRoot) {
     PipelinePrintResult result;
+    const auto resolvedConfig = resolveAutoDevices(config, sysRoot);
     std::ostringstream output;
     for (const auto& profile : uvc::gst::defaultProfileOrder()) {
-        const auto pipeline = uvc::gst::buildPipelineDescription(config, profile);
+        const auto pipeline = uvc::gst::buildPipelineDescription(resolvedConfig, profile);
         const auto validation = uvc::gst::validatePipelineString(pipeline);
         if (!validation.ok) {
             result.ok = false;
@@ -101,6 +147,10 @@ PipelinePrintResult buildPrintablePipelineProfiles(const uvc::config::Config& co
     }
     result.output = output.str();
     return result;
+}
+
+uvc::config::Config resolveAutoDevices(const uvc::config::Config& config, const std::filesystem::path& sysRoot) {
+    return resolveAutoDevices(config, sysRoot, nullptr);
 }
 
 App::App(uvc::config::Config config, std::atomic_bool& stopRequested, uvc::log::Logger logger)
@@ -143,13 +193,14 @@ int App::run() {
 
     while (!stop_requested_.load()) {
         transitionTo(AppState::DiscoveringDevices);
+        const auto activeConfig = resolveAutoDevices(config_, "/sys", &logger_);
         bool terminalRuntimeFailure = false;
 
         const auto profiles = uvc::gst::defaultProfileOrder();
         for (std::size_t index = 0; index < profiles.size() && !stop_requested_.load(); ++index) {
             const auto& profile = profiles[index];
             transitionTo(AppState::BuildingPipeline);
-            const auto pipeline = uvc::gst::buildPipelineDescription(config_, profile);
+            const auto pipeline = uvc::gst::buildPipelineDescription(activeConfig, profile);
             if (config_.logging.print_pipeline) {
                 logger_.log(
                     uvc::log::Level::Info,
@@ -169,7 +220,7 @@ int App::run() {
             }
 
             transitionTo(AppState::StartingPipeline);
-            uvc::gst::PipelineSupervisor supervisor(config_, stop_requested_, logger_, [this] {
+            uvc::gst::PipelineSupervisor supervisor(activeConfig, stop_requested_, logger_, [this] {
                 if (state_ == AppState::StartingPipeline) {
                     transitionTo(AppState::Running);
                 }

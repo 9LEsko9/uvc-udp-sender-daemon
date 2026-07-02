@@ -72,8 +72,10 @@ Default video request:
 Default audio request:
 
 ```text
-ALSA device default, raw audio, 48000 Hz, 2 channels, optional
+audio.device=auto, paired USB ALSA capture device for configured video.device, raw audio, 48000 Hz, 2 channels, optional
 ```
+
+In `auto` mode the daemon resolves the ALSA capture device paired with the configured UVC video node through sysfs, then renders a strict `hw:CARD=...,DEV=...` `alsasrc` device. It does not use `plughw`, `audioconvert`, or `audioresample`.
 
 ## CLI
 
@@ -161,6 +163,20 @@ Check camera modes without changing this daemon:
 
 ```bash
 gst-device-monitor-1.0 Video/Source
+```
+
+Check ALSA capture devices if audio does not start:
+
+```bash
+arecord -l
+arecord -L
+```
+
+If auto pairing cannot find the USB audio function, set an explicit strict hardware device in `/etc/uvc-udp-sender.ini`:
+
+```ini
+[audio]
+device=hw:CARD=Webcam,DEV=0
 ```
 
 If the camera does not provide MJPEG or H.264 at the configured dimensions and frame rate, change the config to a supported passthrough mode. Do not add decoders, encoders, converters, or resamplers to the daemon.

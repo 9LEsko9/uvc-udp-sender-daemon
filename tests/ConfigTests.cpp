@@ -33,6 +33,7 @@ TEST_CASE(default_config_loads_expected_values) {
     test::require(config.video.preferred_codecs.size() == 2, "preferred codecs should contain two entries");
     test::require(config.audio.enabled, "audio should default enabled");
     test::require(!config.audio.required, "audio should default optional");
+    test::requireEqual(config.audio.device, "auto", "audio device should default to paired auto resolution");
     test::requireEqual(config.stream.mode, "tcp-server", "stream mode should default to tcp-server");
     test::requireEqual(config.stream.listen_host, "0.0.0.0", "listen host should default all interfaces");
     test::require(config.stream.port == 5000, "port should default 5000");
@@ -45,6 +46,7 @@ TEST_CASE(rendered_default_config_contains_all_sections) {
     test::requireContains(text, "strict_passthrough=true", "default config should render strict passthrough");
     test::requireContains(text, "preferred_codecs=mjpeg,h264", "default config should render fixed codecs");
     test::requireContains(text, "device=/dev/video0", "default config should render video device");
+    test::requireContains(text, "device=auto", "default config should render paired audio auto mode");
     test::requireContains(text, "mode=tcp-server", "default config should render TCP server mode");
     test::requireContains(text, "listen_host=0.0.0.0", "default config should render listen host");
     test::requireNotContains(text, "host=127.0.0.1", "default config should not render old receiver host");

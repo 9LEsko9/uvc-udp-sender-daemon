@@ -7,6 +7,7 @@
 #include "log/Logger.hpp"
 
 #include <atomic>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -25,6 +26,8 @@ struct PipelinePrintResult {
 };
 
 PipelinePrintResult buildPrintablePipelineProfiles(const uvc::config::Config& config);
+PipelinePrintResult buildPrintablePipelineProfiles(const uvc::config::Config& config, const std::filesystem::path& sysRoot);
+uvc::config::Config resolveAutoDevices(const uvc::config::Config& config, const std::filesystem::path& sysRoot);
 
 class App {
 public:
