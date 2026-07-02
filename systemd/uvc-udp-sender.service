@@ -1,0 +1,19 @@
+[Unit]
+Description=UVC TCP Server Sender Daemon
+After=network.target sound.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/uvc-udp-sender --config /etc/uvc-udp-sender.ini
+Restart=always
+RestartSec=5
+StartLimitIntervalSec=0
+TimeoutStopSec=10
+KillSignal=SIGTERM
+User=root
+WorkingDirectory=/var/lib/uvc-udp-sender
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
