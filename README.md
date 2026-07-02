@@ -72,7 +72,7 @@ Default video request:
 Default audio request:
 
 ```text
-audio.device=auto, paired USB ALSA capture device for configured video.device, raw audio, 48000 Hz, 2 channels, optional
+audio.device=auto, paired USB ALSA capture device for configured video.device, raw audio, 32000 Hz, 2 channels, optional
 ```
 
 In `auto` mode the daemon resolves the ALSA capture device paired with the configured UVC video node through sysfs, then renders a strict `hw:CARD=...,DEV=...` `alsasrc` device. It does not use `plughw`, `audioconvert`, or `audioresample`.
@@ -178,6 +178,8 @@ If auto pairing cannot find the USB audio function, set an explicit strict hardw
 [audio]
 device=hw:CARD=Webcam,DEV=0
 ```
+
+For the tested Logitech C922, the strict raw capture caps are `audio/x-raw,format=S16LE,rate=32000,channels=2`. The daemon configures `rate=32000` and `channels=2` by default so audio can run without `audioresample` or `audioconvert`.
 
 If the camera does not provide MJPEG or H.264 at the configured dimensions and frame rate, change the config to a supported passthrough mode. Do not add decoders, encoders, converters, or resamplers to the daemon.
 

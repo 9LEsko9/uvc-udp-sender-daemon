@@ -43,7 +43,7 @@ TEST_CASE(mjpeg_audio_pipeline_contains_required_passthrough_elements) {
     test::requireContains(pipeline, "image/jpeg,width=1920,height=1080,framerate=30/1", "MJPEG audio should request MJPEG caps");
     test::requireContains(pipeline, "jpegparse name=video_parser", "MJPEG audio should use named jpeg parser");
     test::requireContains(pipeline, "alsasrc name=audio_src device=hw:CARD=Webcam,DEV=0 do-timestamp=true", "MJPEG audio should use named audio source");
-    test::requireContains(pipeline, "audio/x-raw,rate=48000,channels=2", "MJPEG audio should use raw audio caps");
+    test::requireContains(pipeline, "audio/x-raw,rate=32000,channels=2", "MJPEG audio should use raw audio caps");
     requireNoForbiddenElements(pipeline);
 }
 
@@ -66,7 +66,7 @@ TEST_CASE(h264_audio_pipeline_contains_avc_passthrough_caps) {
     test::requireContains(pipeline, "video/x-h264,width=1920,height=1080,framerate=30/1", "H264 audio should request H264 caps");
     test::requireContains(pipeline, "h264parse name=video_parser config-interval=-1", "H264 audio should use named h264 parser");
     test::requireContains(pipeline, "video/x-h264,stream-format=avc,alignment=au", "H264 audio should request AVC AU parser output");
-    test::requireContains(pipeline, "audio/x-raw,rate=48000,channels=2", "H264 audio should include raw audio");
+    test::requireContains(pipeline, "audio/x-raw,rate=32000,channels=2", "H264 audio should include raw audio");
     requireNoForbiddenElements(pipeline);
 }
 

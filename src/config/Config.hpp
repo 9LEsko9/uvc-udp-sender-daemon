@@ -39,7 +39,7 @@ struct AudioConfig {
     bool enabled{true};
     std::string device{"auto"};
     bool required{false};
-    int rate{48000};
+    int rate{32000};
     int channels{2};
     bool retry_audio_after_recovery{true};
 };
