@@ -96,6 +96,18 @@ TEST_CASE(supervisor_result_names_are_stable) {
     test::requireEqual(uvc::gst::profileRunResultName(uvc::gst::ProfileRunResult::StoppedBySignal), "StoppedBySignal", "result name");
 }
 
+TEST_CASE(supervisor_classifies_gstreamer_error_before_first_video_buffer_as_startup_failed) {
+    test::require(
+        uvc::gst::classifyGstError(false, 4000, 3000) == uvc::gst::ProfileRunResult::StartupFailed,
+        "GStreamer error before first video buffer should allow audio-profile fallback");
+    test::require(
+        uvc::gst::classifyGstError(true, 100, 3000) == uvc::gst::ProfileRunResult::StartupFailed,
+        "GStreamer error inside startup window should allow audio-profile fallback");
+    test::require(
+        uvc::gst::classifyGstError(true, 4000, 3000) == uvc::gst::ProfileRunResult::RuntimeError,
+        "GStreamer error after first video buffer and startup window should remain a runtime failure");
+}
+
 TEST_CASE(supervisor_without_gstreamer_reports_startup_failed) {
 #if !UVC_SENDER_HAVE_GSTREAMER
     auto config = uvc::config::Config::defaults();

@@ -85,6 +85,13 @@ std::string profileRunResultName(ProfileRunResult result) {
     return "Unknown";
 }
 
+ProfileRunResult classifyGstError(bool sawVideoBuffer, int elapsedSincePlayingMs, int startupTimeoutMs) {
+    if (!sawVideoBuffer || elapsedSincePlayingMs <= startupTimeoutMs) {
+        return ProfileRunResult::StartupFailed;
+    }
+    return ProfileRunResult::RuntimeError;
+}
+
 PipelineSupervisor::PipelineSupervisor(
     const uvc::config::Config& config,
     std::atomic_bool& stopRequested,
@@ -196,6 +203,7 @@ ProfileRunResult PipelineSupervisor::runProfile(const PipelineProfile& profile, 
         on_started_();
     }
 
+    const auto playingStartedAtMs = steadyNowMs();
     logger_.log(
         uvc::log::Level::Info,
         uvc::app::toString(uvc::app::AppState::Running),
@@ -229,9 +237,14 @@ ProfileRunResult PipelineSupervisor::runProfile(const PipelineProfile& profile, 
 
         if (message != nullptr) {
             switch (GST_MESSAGE_TYPE(message.get())) {
-                case GST_MESSAGE_ERROR:
+                case GST_MESSAGE_ERROR: {
                     logGstError(logger_, message.get(), uvc::log::Level::Error, "GStreamer error");
-                    return cleanupAndReturn(ProfileRunResult::RuntimeError);
+                    const auto elapsedSincePlayingMs = static_cast<int>(steadyNowMs() - playingStartedAtMs);
+                    return cleanupAndReturn(classifyGstError(
+                        watchState.saw_video_buffer.load(std::memory_order_relaxed),
+                        elapsedSincePlayingMs,
+                        config_.daemon.startup_timeout_ms));
+                }
                 case GST_MESSAGE_WARNING:
                     logGstError(logger_, message.get(), uvc::log::Level::Warning, "GStreamer warning");
                     break;

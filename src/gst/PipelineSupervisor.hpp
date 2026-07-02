@@ -19,6 +19,7 @@ enum class ProfileRunResult {
 };
 
 std::string profileRunResultName(ProfileRunResult result);
+ProfileRunResult classifyGstError(bool sawVideoBuffer, int elapsedSincePlayingMs, int startupTimeoutMs);
 
 class PipelineSupervisor {
 public:
