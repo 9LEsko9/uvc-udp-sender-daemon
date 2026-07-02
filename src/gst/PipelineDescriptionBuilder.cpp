@@ -49,10 +49,7 @@ bool isH264(PipelineProfileKind kind) {
 
 void appendMuxAndSink(std::ostringstream& pipeline, const uvc::config::Config& config) {
     pipeline << "matroskamux name=mux streamable=true offset-to-zero=true min-cluster-duration=0 ! ";
-    if (config.stream.use_rndbuffersize) {
-        pipeline << "rndbuffersize min=" << config.stream.udp_chunk_min << " max=" << config.stream.udp_chunk_max << " ! ";
-    }
-    pipeline << "udpsink name=udp_sink host=" << config.stream.host << " port=" << config.stream.port
+    pipeline << "tcpserversink name=tcp_sink host=" << config.stream.listen_host << " port=" << config.stream.port
              << " sync=" << uvc::util::boolToString(config.stream.sync)
              << " async=" << uvc::util::boolToString(config.stream.async) << '\n';
 }

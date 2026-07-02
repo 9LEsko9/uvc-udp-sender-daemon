@@ -46,13 +46,11 @@ struct AudioConfig {
 
 struct StreamConfig {
     std::string mux{"matroska"};
-    std::string host{"127.0.0.1"};
+    std::string mode{"tcp-server"};
+    std::string listen_host{"0.0.0.0"};
     int port{5000};
     bool sync{false};
     bool async{false};
-    bool use_rndbuffersize{true};
-    int udp_chunk_min{1200};
-    int udp_chunk_max{1400};
 };
 
 struct WatchdogConfig {

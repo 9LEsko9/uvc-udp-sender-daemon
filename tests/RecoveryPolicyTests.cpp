@@ -87,7 +87,7 @@ TEST_CASE(supervisor_without_gstreamer_reports_startup_failed) {
         started = true;
     });
 
-    const auto result = supervisor.runProfile(uvc::gst::defaultProfileOrder().front(), "v4l2src ! jpegparse ! udpsink");
+    const auto result = supervisor.runProfile(uvc::gst::defaultProfileOrder().front(), "v4l2src ! jpegparse ! tcpserversink");
 
     test::require(result == uvc::gst::ProfileRunResult::StartupFailed, "no-GStreamer local build should fail startup");
     test::require(!started, "startup failure must not report the profile as started");
@@ -107,7 +107,9 @@ TEST_CASE(print_pipeline_path_renders_four_valid_profiles_without_runtime_creati
     test::requireContains(result.output, "profile=h264-audio", "print output should contain h264-audio");
     test::requireContains(result.output, "profile=h264-video-only", "print output should contain h264-video-only");
     test::requireContains(result.output, "matroskamux name=mux", "print output should contain mux");
-    test::requireContains(result.output, "udpsink name=udp_sink", "print output should contain UDP sink");
+    test::requireContains(result.output, "tcpserversink name=tcp_sink", "print output should contain TCP server sink");
+    test::requireNotContains(result.output, "udpsink", "print output should not contain UDP sink");
+    test::requireNotContains(result.output, "rndbuffersize", "print output should not contain UDP chunking in TCP server mode");
 }
 
 TEST_CASE(repo_default_config_matches_embedded_default) {
@@ -178,6 +180,7 @@ TEST_CASE(readme_and_systemd_include_required_runtime_instructions) {
 
     test::requireContains(readme, "This daemon is a strict passthrough sender.", "README should state passthrough invariant");
     test::requireContains(readme, "ffplay", "README should include ffplay command");
+    test::requireContains(readme, "tcp://<sender-ip>:5000", "README should document TCP client connection URL");
     test::requireContains(readme, "Failure matrix", "README should include failure matrix");
     test::requireContains(service, "ExecStart=/usr/local/bin/uvc-udp-sender --config /etc/uvc-udp-sender.ini", "systemd should use expected ExecStart");
     test::requireContains(service, "Restart=always", "systemd should restart daemon");

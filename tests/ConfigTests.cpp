@@ -33,7 +33,8 @@ TEST_CASE(default_config_loads_expected_values) {
     test::require(config.video.preferred_codecs.size() == 2, "preferred codecs should contain two entries");
     test::require(config.audio.enabled, "audio should default enabled");
     test::require(!config.audio.required, "audio should default optional");
-    test::require(config.stream.host == "127.0.0.1", "host should default localhost");
+    test::requireEqual(config.stream.mode, "tcp-server", "stream mode should default to tcp-server");
+    test::requireEqual(config.stream.listen_host, "0.0.0.0", "listen host should default all interfaces");
     test::require(config.stream.port == 5000, "port should default 5000");
 }
 
@@ -44,8 +45,10 @@ TEST_CASE(rendered_default_config_contains_all_sections) {
     test::requireContains(text, "strict_passthrough=true", "default config should render strict passthrough");
     test::requireContains(text, "preferred_codecs=mjpeg,h264", "default config should render fixed codecs");
     test::requireContains(text, "device=/dev/video0", "default config should render video device");
-    test::requireContains(text, "host=127.0.0.1", "default config should render UDP host");
-    test::requireContains(text, "udp_chunk_min=1200", "default config should render chunk min");
+    test::requireContains(text, "mode=tcp-server", "default config should render TCP server mode");
+    test::requireContains(text, "listen_host=0.0.0.0", "default config should render listen host");
+    test::requireNotContains(text, "host=127.0.0.1", "default config should not render old receiver host");
+    test::requireNotContains(text, "udp_chunk_min=", "default config should not render inactive UDP chunking");
     test::requireContains(text, "[watchdog]", "default config should include watchdog section");
     test::requireContains(text, "[logging]", "default config should include logging section");
 }
@@ -66,6 +69,26 @@ TEST_CASE(invalid_port_is_rejected) {
 
     test::require(!result.ok, "invalid port should be rejected");
     test::require(hasErrorContaining(result, "port"), "port rejection should mention port");
+}
+
+TEST_CASE(non_tcp_server_stream_mode_is_rejected) {
+    auto config = validConfig();
+    config.stream.mode = "udp-push";
+
+    const auto result = uvc::config::validateConfig(config);
+
+    test::require(!result.ok, "non TCP server stream mode should be rejected");
+    test::require(hasErrorContaining(result, "stream.mode"), "mode rejection should mention stream.mode");
+}
+
+TEST_CASE(invalid_listen_host_is_rejected) {
+    auto config = validConfig();
+    config.stream.listen_host = "not-an-ip";
+
+    const auto result = uvc::config::validateConfig(config);
+
+    test::require(!result.ok, "invalid listen host should be rejected");
+    test::require(hasErrorContaining(result, "listen_host"), "listen host rejection should mention listen_host");
 }
 
 TEST_CASE(invalid_fps_is_rejected) {
@@ -125,17 +148,6 @@ TEST_CASE(unsupported_codec_is_rejected) {
 
     test::require(!result.ok, "unsupported codec should be rejected");
     test::require(hasErrorContaining(result, "preferred_codecs"), "error should mention preferred_codecs");
-}
-
-TEST_CASE(invalid_udp_chunk_bounds_are_rejected) {
-    auto config = validConfig();
-    config.stream.udp_chunk_min = 1500;
-    config.stream.udp_chunk_max = 1200;
-
-    const auto result = uvc::config::validateConfig(config);
-
-    test::require(!result.ok, "chunk min greater than max should be rejected");
-    test::require(hasErrorContaining(result, "udp_chunk_min"), "error should mention chunk min");
 }
 
 TEST_CASE(enabled_watchdog_requires_positive_timeouts) {

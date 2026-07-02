@@ -34,8 +34,9 @@ TEST_CASE(mjpeg_audio_pipeline_contains_required_passthrough_elements) {
     const auto pipeline = uvc::gst::buildPipelineDescription(defaultConfig(), uvc::gst::defaultProfileOrder()[0]);
 
     test::requireContains(pipeline, "matroskamux name=mux streamable=true", "MJPEG audio should use named matroska mux");
-    test::requireContains(pipeline, "rndbuffersize min=1200 max=1400", "MJPEG audio should use configured chunking");
-    test::requireContains(pipeline, "udpsink name=udp_sink host=127.0.0.1 port=5000", "MJPEG audio should use named UDP sink");
+    test::requireContains(pipeline, "tcpserversink name=tcp_sink host=0.0.0.0 port=5000", "MJPEG audio should use named TCP server sink");
+    test::requireNotContains(pipeline, "udpsink", "MJPEG audio should not use UDP push sink");
+    test::requireNotContains(pipeline, "rndbuffersize", "MJPEG audio should not use UDP chunking in TCP server mode");
     test::requireContains(pipeline, "v4l2src name=video_src device=/dev/video0 do-timestamp=true", "MJPEG audio should use named video source");
     test::requireContains(pipeline, "image/jpeg,width=1920,height=1080,framerate=30/1", "MJPEG audio should request MJPEG caps");
     test::requireContains(pipeline, "jpegparse name=video_parser", "MJPEG audio should use named jpeg parser");
@@ -50,7 +51,9 @@ TEST_CASE(mjpeg_video_only_pipeline_excludes_audio_source) {
     test::requireContains(pipeline, "image/jpeg", "MJPEG video-only should request MJPEG");
     test::requireContains(pipeline, "jpegparse name=video_parser", "MJPEG video-only should use parser");
     test::requireContains(pipeline, "matroskamux name=mux", "MJPEG video-only should mux output");
-    test::requireContains(pipeline, "udpsink name=udp_sink", "MJPEG video-only should use UDP sink");
+    test::requireContains(pipeline, "tcpserversink name=tcp_sink", "MJPEG video-only should use TCP server sink");
+    test::requireNotContains(pipeline, "udpsink", "MJPEG video-only should not use UDP sink");
+    test::requireNotContains(pipeline, "rndbuffersize", "MJPEG video-only should not use UDP chunking");
     test::requireNotContains(pipeline, "alsasrc", "MJPEG video-only should not include audio source");
     requireNoForbiddenElements(pipeline);
 }

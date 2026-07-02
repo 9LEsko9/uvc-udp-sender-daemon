@@ -70,6 +70,42 @@ void addError(ValidationResult& result, std::string error) {
     result.errors.push_back(std::move(error));
 }
 
+bool isValidIpv4Address(std::string_view value) {
+    const auto text = uvc::util::trim(value);
+    if (text.empty()) {
+        return false;
+    }
+
+    int octetCount = 0;
+    std::size_t start = 0;
+    while (start <= text.size()) {
+        const auto dot = text.find('.', start);
+        const auto end = dot == std::string::npos ? text.size() : dot;
+        if (end == start) {
+            return false;
+        }
+
+        const auto octetText = text.substr(start, end - start);
+        for (const char ch : octetText) {
+            if (ch < '0' || ch > '9') {
+                return false;
+            }
+        }
+
+        const auto octet = uvc::util::parseInt(octetText);
+        if (!octet.has_value() || *octet < 0 || *octet > 255) {
+            return false;
+        }
+
+        ++octetCount;
+        if (dot == std::string::npos) {
+            break;
+        }
+        start = dot + 1;
+    }
+    return octetCount == 4;
+}
+
 Config fromIni(const IniDocument& document) {
     Config config = Config::defaults();
 
@@ -105,13 +141,11 @@ Config fromIni(const IniDocument& document) {
 
     const auto* stream = section(document, "stream");
     config.stream.mux = uvc::util::toLower(getString(stream, "mux", config.stream.mux));
-    config.stream.host = getString(stream, "host", config.stream.host);
+    config.stream.mode = uvc::util::toLower(getString(stream, "mode", config.stream.mode));
+    config.stream.listen_host = getString(stream, "listen_host", config.stream.listen_host);
     config.stream.port = getInt(stream, "port", config.stream.port);
     config.stream.sync = getBool(stream, "sync", config.stream.sync);
     config.stream.async = getBool(stream, "async", config.stream.async);
-    config.stream.use_rndbuffersize = getBool(stream, "use_rndbuffersize", config.stream.use_rndbuffersize);
-    config.stream.udp_chunk_min = getInt(stream, "udp_chunk_min", config.stream.udp_chunk_min);
-    config.stream.udp_chunk_max = getInt(stream, "udp_chunk_max", config.stream.udp_chunk_max);
 
     const auto* watchdog = section(document, "watchdog");
     config.watchdog.enable_pipeline_stall_watch = getBool(watchdog, "enable_pipeline_stall_watch", config.watchdog.enable_pipeline_stall_watch);
@@ -169,13 +203,11 @@ std::string renderDefaultConfig() {
 
     output << "[stream]\n";
     output << "mux=" << config.stream.mux << "\n";
-    output << "host=" << config.stream.host << "\n";
+    output << "mode=" << config.stream.mode << "\n";
+    output << "listen_host=" << config.stream.listen_host << "\n";
     output << "port=" << config.stream.port << "\n";
     output << "sync=" << uvc::util::boolToString(config.stream.sync) << "\n";
-    output << "async=" << uvc::util::boolToString(config.stream.async) << "\n";
-    output << "use_rndbuffersize=" << uvc::util::boolToString(config.stream.use_rndbuffersize) << "\n";
-    output << "udp_chunk_min=" << config.stream.udp_chunk_min << "\n";
-    output << "udp_chunk_max=" << config.stream.udp_chunk_max << "\n\n";
+    output << "async=" << uvc::util::boolToString(config.stream.async) << "\n\n";
 
     output << "[watchdog]\n";
     output << "enable_pipeline_stall_watch=" << uvc::util::boolToString(config.watchdog.enable_pipeline_stall_watch) << "\n";
@@ -245,20 +277,14 @@ ValidationResult validateConfig(const Config& config) {
     if (config.stream.mux != "matroska") {
         addError(result, "stream.mux must be matroska");
     }
-    if (config.stream.host.empty()) {
-        addError(result, "stream.host must not be empty");
+    if (config.stream.mode != "tcp-server") {
+        addError(result, "stream.mode must be tcp-server for MVP");
+    }
+    if (!isValidIpv4Address(config.stream.listen_host)) {
+        addError(result, "stream.listen_host must be a valid IPv4 listen address");
     }
     if (config.stream.port < 1 || config.stream.port > 65535) {
         addError(result, "stream.port must be in 1..65535");
-    }
-    if (config.stream.udp_chunk_min <= 0) {
-        addError(result, "stream.udp_chunk_min must be positive");
-    }
-    if (config.stream.udp_chunk_max <= 0) {
-        addError(result, "stream.udp_chunk_max must be positive");
-    }
-    if (config.stream.udp_chunk_min > config.stream.udp_chunk_max) {
-        addError(result, "stream.udp_chunk_min must be <= stream.udp_chunk_max");
     }
     if (config.daemon.retry_interval_ms <= 0) {
         addError(result, "daemon.retry_interval_ms must be positive");

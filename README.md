@@ -1,10 +1,12 @@
 # uvc-udp-sender-daemon
 
-`uvc-udp-sender-daemon` is a C++20 Linux daemon for Orange Pi Zero 2W. It sends one local UDP stream from a USB UVC/UAC camera through a strict GStreamer passthrough pipeline:
+`uvc-udp-sender-daemon` is a C++20 Linux daemon for Orange Pi Zero 2W. It exposes one TCP server stream from a USB UVC/UAC camera through a strict GStreamer passthrough pipeline:
 
 ```text
-USB UVC/UAC camera -> GStreamer passthrough -> matroskamux -> UDP 127.0.0.1:5000
+USB UVC/UAC camera -> GStreamer passthrough -> matroskamux -> TCP listener 0.0.0.0:5000
 ```
+
+Receivers connect to the sender, for example `tcp://<sender-ip>:5000`. The sender does not know or configure receiver IP addresses.
 
 This daemon is a strict passthrough sender.
 It will not transcode video.
@@ -16,7 +18,7 @@ If audio cannot be muxed as raw audio, daemon will run video-only.
 
 ## No-Transcoding Rule
 
-The generated profiles use only passthrough-safe GStreamer elements such as `v4l2src`, `alsasrc`, caps, `jpegparse`, `h264parse`, `queue`, `matroskamux`, `rndbuffersize`, and `udpsink`.
+The generated profiles use only passthrough-safe GStreamer elements such as `v4l2src`, `alsasrc`, caps, `jpegparse`, `h264parse`, `queue`, `matroskamux`, and `tcpserversink`.
 
 Forbidden media-transform elements include decoders, encoders, converters, resamplers, `decodebin`, `videoconvert`, `audioconvert`, and `audioresample`. If one appears in a generated pipeline string or a created GStreamer graph, startup is rejected.
 
@@ -55,10 +57,10 @@ Install the example config:
 sudo install -m 0644 config/uvc-udp-sender.ini /etc/uvc-udp-sender.ini
 ```
 
-Default stream target:
+Default stream listener:
 
 ```text
-127.0.0.1:5000
+tcp-server on 0.0.0.0:5000
 ```
 
 Default video request:
@@ -104,9 +106,9 @@ journalctl -u uvc-udp-sender.service -f
 
 The MVP service runs as `root` to avoid camera/audio permission surprises on embedded boards.
 
-## ffplay Receiver
+## ffplay Client
 
-Run the receiver separately:
+Run a client separately. Replace `<sender-ip>` with the Orange Pi address:
 
 ```bash
 ffplay \
@@ -114,10 +116,16 @@ ffplay \
   -flags low_delay \
   -framedrop \
   -f matroska \
-  'udp://@:5000?fifo_size=1000000&overrun_nonfatal=1'
+  tcp://<sender-ip>:5000
 ```
 
-If `ffplay` is not running, the sender keeps sending UDP packets. Receiver absence is not a sender error.
+Example:
+
+```bash
+ffplay -f matroska tcp://192.168.1.42:5000
+```
+
+The daemon listens on the configured host/port. Client absence does not require a receiver address in the sender config.
 
 ## Failure matrix
 
@@ -130,7 +138,7 @@ If `ffplay` is not running, the sender keeps sending UDP packets. Receiver absen
 | Audio negotiation failed | Run video-only; do not add audio conversion/resampling |
 | MJPEG caps failed | Try H.264 passthrough profiles |
 | H.264 caps failed | Enter recovery after all fixed profiles fail |
-| Receiver absent | Keep sending UDP |
+| Receiver absent | Keep listening on the configured TCP port |
 | Forbidden element appears | Reject before startup |
 | PLAYING but no video buffers | Watchdog triggers recovery |
 | Process crashes | systemd restarts the daemon |
@@ -160,8 +168,10 @@ If the camera does not provide MJPEG or H.264 at the configured dimensions and f
 ## Known Limitations
 
 - One camera only.
-- One UDP destination only.
+- One TCP listener only.
+- Clients connect to `tcp://<sender-ip>:5000`.
 - No receiver control.
+- No RTSP or multicast.
 - No HTTP API, Web UI, GPIO, Docker, or multi-camera support.
 - No direct V4L2/ALSA calls.
 - No media transforms.

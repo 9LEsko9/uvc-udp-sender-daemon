@@ -136,8 +136,9 @@ int App::run() {
         "Config loaded",
         {
             {"strict_passthrough", "true"},
-            {"udp_host", config_.stream.host},
-            {"udp_port", std::to_string(config_.stream.port)},
+            {"stream_mode", config_.stream.mode},
+            {"listen_host", config_.stream.listen_host},
+            {"port", std::to_string(config_.stream.port)},
         });
 
     while (!stop_requested_.load()) {

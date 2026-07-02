@@ -22,7 +22,7 @@ TEST_CASE(validator_rejects_forbidden_elements) {
     };
 
     for (const auto& element : forbidden) {
-        const auto result = uvc::gst::validatePipelineString("v4l2src ! " + element + " ! udpsink");
+        const auto result = uvc::gst::validatePipelineString("v4l2src ! " + element + " ! tcpserversink");
         test::require(!result.ok, "validator should reject " + element);
     }
 }
@@ -35,8 +35,7 @@ TEST_CASE(validator_accepts_allowed_passthrough_elements) {
         "h264parse",
         "queue",
         "matroskamux",
-        "rndbuffersize",
-        "udpsink",
+        "tcpserversink",
     };
 
     for (const auto& element : allowed) {
@@ -49,7 +48,7 @@ TEST_CASE(validator_does_not_reject_forbidden_words_in_property_values) {
         "v4l2src name=video_src device=/tmp/decodebin-marker ! "
         "image/jpeg,width=1920,height=1080,framerate=30/1 ! "
         "jpegparse name=video_parser ! "
-        "queue ! matroskamux name=mux ! udpsink name=udp_sink host=127.0.0.1 port=5000");
+        "queue ! matroskamux name=mux ! tcpserversink name=tcp_sink host=0.0.0.0 port=5000");
 
     test::require(result.ok, "validator should inspect element tokens rather than property substrings");
 }
@@ -70,7 +69,7 @@ TEST_CASE(validator_rejects_obvious_forbidden_families) {
 
 TEST_CASE(validator_rejects_forbidden_element_at_new_top_level_chain) {
     const auto result = uvc::gst::validatePipelineString(
-        "matroskamux name=mux ! udpsink name=udp_sink\n"
+        "matroskamux name=mux ! tcpserversink name=tcp_sink\n"
         "decodebin name=bad ! queue");
 
     test::require(!result.ok, "validator should reject forbidden elements at newline-separated chain starts");
