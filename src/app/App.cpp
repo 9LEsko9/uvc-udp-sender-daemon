@@ -135,7 +135,7 @@ PipelinePrintResult buildPrintablePipelineProfiles(const uvc::config::Config& co
     PipelinePrintResult result;
     const auto resolvedConfig = resolveAutoDevices(config, sysRoot);
     std::ostringstream output;
-    for (const auto& profile : uvc::gst::defaultProfileOrder()) {
+    for (const auto& profile : uvc::gst::profilesForConfig(config)) {
         const auto pipeline = uvc::gst::buildPipelineDescription(resolvedConfig, profile);
         const auto validation = uvc::gst::validatePipelineString(pipeline);
         if (!validation.ok) {
@@ -196,7 +196,7 @@ int App::run() {
         const auto activeConfig = resolveAutoDevices(config_, "/sys", &logger_);
         bool terminalRuntimeFailure = false;
 
-        const auto profiles = uvc::gst::defaultProfileOrder();
+        const auto profiles = uvc::gst::profilesForConfig(config_);
         for (std::size_t index = 0; index < profiles.size() && !stop_requested_.load(); ++index) {
             const auto& profile = profiles[index];
             transitionTo(AppState::BuildingPipeline);

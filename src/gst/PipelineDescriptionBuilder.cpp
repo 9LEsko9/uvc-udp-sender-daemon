@@ -3,6 +3,7 @@
 #include "util/StringUtils.hpp"
 
 #include <sstream>
+#include <set>
 
 namespace uvc::gst {
 
@@ -41,6 +42,27 @@ std::string videoCodecName(PipelineProfileKind kind) {
     return "unknown";
 }
 
+std::vector<PipelineProfile> profilesForConfig(const uvc::config::Config& config) {
+    std::vector<PipelineProfile> profiles;
+    std::set<std::string> addedCodecs;
+
+    for (const auto& configuredCodec : config.video.preferred_codecs) {
+        const auto codec = uvc::util::toLower(configuredCodec);
+        if (!addedCodecs.insert(codec).second) {
+            continue;
+        }
+        if (codec == "mjpeg") {
+            profiles.push_back({PipelineProfileKind::MjpegAudio, true});
+            profiles.push_back({PipelineProfileKind::MjpegVideoOnly, false});
+        } else if (codec == "h264") {
+            profiles.push_back({PipelineProfileKind::H264Audio, true});
+            profiles.push_back({PipelineProfileKind::H264VideoOnly, false});
+        }
+    }
+
+    return profiles.empty() ? defaultProfileOrder() : profiles;
+}
+
 namespace {
 
 bool isH264(PipelineProfileKind kind) {
@@ -51,7 +73,8 @@ void appendMuxAndSink(std::ostringstream& pipeline, const uvc::config::Config& c
     pipeline << "matroskamux name=mux streamable=true offset-to-zero=true min-cluster-duration=0 ! ";
     pipeline << "tcpserversink name=tcp_sink host=" << config.stream.listen_host << " port=" << config.stream.port
              << " sync=" << uvc::util::boolToString(config.stream.sync)
-             << " async=" << uvc::util::boolToString(config.stream.async) << '\n';
+             << " async=" << uvc::util::boolToString(config.stream.async)
+             << " buffers-max=90 buffers-soft-max=30 recover-policy=resync-latest\n";
 }
 
 void appendVideoBranch(std::ostringstream& pipeline, const uvc::config::Config& config, const PipelineProfile& profile) {

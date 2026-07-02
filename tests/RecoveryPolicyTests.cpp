@@ -143,6 +143,20 @@ TEST_CASE(print_pipeline_path_renders_four_valid_profiles_without_runtime_creati
     test::requireNotContains(result.output, "rndbuffersize", "print output should not contain UDP chunking in TCP server mode");
 }
 
+TEST_CASE(print_pipeline_path_honors_configured_codec_preference_order) {
+    auto config = uvc::config::Config::defaults();
+    config.video.preferred_codecs = {"h264", "mjpeg"};
+
+    const auto result = uvc::app::buildPrintablePipelineProfiles(config);
+    const auto h264Position = result.output.find("profile=h264-audio");
+    const auto mjpegPosition = result.output.find("profile=mjpeg-audio");
+
+    test::require(result.ok, "print pipeline path should validate preferred-codec generated strings");
+    test::require(h264Position != std::string::npos, "print output should contain h264 audio profile");
+    test::require(mjpegPosition != std::string::npos, "print output should contain mjpeg audio profile");
+    test::require(h264Position < mjpegPosition, "configured h264 preference should be tried before mjpeg");
+}
+
 TEST_CASE(print_pipeline_path_resolves_auto_audio_device_before_rendering_profiles) {
     const auto config = uvc::config::Config::defaults();
     const auto result = uvc::app::buildPrintablePipelineProfiles(config, audioResolverTestRoot());
