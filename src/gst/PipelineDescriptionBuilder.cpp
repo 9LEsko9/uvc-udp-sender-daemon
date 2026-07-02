@@ -74,7 +74,7 @@ void appendMuxAndSink(std::ostringstream& pipeline, const uvc::config::Config& c
     pipeline << "tcpserversink name=tcp_sink host=" << config.stream.listen_host << " port=" << config.stream.port
              << " sync=" << uvc::util::boolToString(config.stream.sync)
              << " async=" << uvc::util::boolToString(config.stream.async)
-             << " buffers-max=90 buffers-soft-max=30 recover-policy=resync-latest\n";
+             << " buffers-max=90 buffers-soft-max=30\n";
 }
 
 void appendVideoBranch(std::ostringstream& pipeline, const uvc::config::Config& config, const PipelineProfile& profile) {

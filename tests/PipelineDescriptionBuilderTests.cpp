@@ -37,7 +37,8 @@ TEST_CASE(mjpeg_audio_pipeline_contains_required_passthrough_elements) {
 
     test::requireContains(pipeline, "matroskamux name=mux streamable=true", "MJPEG audio should use named matroska mux");
     test::requireContains(pipeline, "tcpserversink name=tcp_sink host=0.0.0.0 port=5000", "MJPEG audio should use named TCP server sink");
-    test::requireContains(pipeline, "buffers-max=90 buffers-soft-max=30 recover-policy=resync-latest", "TCP server sink should bound slow-client buffering");
+    test::requireContains(pipeline, "buffers-max=90 buffers-soft-max=30", "TCP server sink should bound slow-client buffering");
+    test::requireNotContains(pipeline, "recover-policy=", "TCP server sink should avoid target-unsupported recover-policy enum strings");
     test::requireNotContains(pipeline, "udpsink", "MJPEG audio should not use UDP push sink");
     test::requireNotContains(pipeline, "rndbuffersize", "MJPEG audio should not use UDP chunking in TCP server mode");
     test::requireContains(pipeline, "v4l2src name=video_src device=/dev/video0 do-timestamp=true", "MJPEG audio should use named video source");
